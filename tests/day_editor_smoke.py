@@ -85,7 +85,7 @@ with TestClient(app) as client:
     # Searching a single agenda phrase still opens all content on its day.
     search = BeautifulSoup(client.get('/kalender-wijzigen?q=boeken').text, 'html.parser')
     assert len(search.select('.day-card')) == 1
-    assert 'Eline afwezig' in search.select_one('.day-preview').get_text()
+    assert search.select_one('.day-preview .all-day-absences').get_text() == 'DAG - Eline'
 
     initial = edit(client)
     assert '9u00 - 10u00: Bibliotheek (Laken)' in initial['body_html']

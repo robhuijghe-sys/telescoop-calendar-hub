@@ -14,7 +14,7 @@ os.environ.update(DB_PATH=temp.name+'/calendar.db',CALENDAR_SNAPSHOT_PATH=temp.n
 Path(os.environ['CALENDAR_SNAPSHOT_PATH']).write_text(json.dumps({'focus':{},'entries':[]}))
 from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
-from app.simple_calendar import app,rows_all,setup_editor
+from app.simple_calendar import app,plain,rows_all,setup_editor
 from app.calendar_dynamic import MONTH_PALETTES
 from app.day_cards import PANEL_LABELS
 import app.main as core
@@ -111,14 +111,15 @@ with TestClient(app) as c:
     assert card.select_one('.day-columns > .day-stages > .stage') is not None
     assert any(r['title']=='Stage: Noor bij K2' for r in rows_all())
 
-    # A real-world Friday: three absences stay above every replacement,
-    # even when records were entered in a mixed order or use lesson periods.
+    # Full-day absences share the first row, while partial absences and
+    # replacements keep their own rows in the existing order.
     friday=(datetime.now(core.TZ).date()+timedelta(days=3)).isoformat()
     entries=[
         'DAG: Chantal afwezig',
-        'DAG: Rob afwezig',
+        'Rob afwezig',
         '13u00 - 13u20: KS - Marinela vervangt Guler voor toezicht (speelplaats)',
-        'DAG: Ananda afwezig',
+        'hele dag: Ananda afw.',
+        'VM: Alex afwezig',
         '2de en 3de lesuur: GR3 - Eline (vervangt Ananda)',
         '4de lesuur: L2 - Helena (NED, vervangt Ananda)',
         '5de lesuur: L2 - Helena (NED, vervangt Ananda)',
@@ -130,25 +131,35 @@ with TestClient(app) as c:
         assert c.post('/kalender-toevoegen',data=dict(
             date=friday,category='waarschuwing',lines=entry
         ),follow_redirects=False).status_code==303
+    assert c.post('/public/create', data={
+        'date': friday, 'category': 'waarschuwing', 'title': 'Noor afwezig: overleg',
+    }).status_code == 200
     card=document(c).select_one('[data-calendar-date="'+friday+'"]')
     panel=card.select_one('.panel.absence')
     lines=panel.select('.calendar-row')
     values=[r.select_one('.item-text').get_text(' ',strip=True) for r in lines]
-    assert len(values)==len(entries),values
-    assert ['Chantal afwezig','Rob afwezig','Ananda afwezig']==values[:3],values
+    assert len(values)==len(entries)-2,values
+    assert lines[0].get_text() == 'DAG - Chantal, Rob, Ananda, Noor: overleg', values
+    assert values[1]=='Alex afwezig',values
     periods=[r.select_one('.moment').get_text(' ',strip=True) for r in lines]
-    assert periods[3:]==[
-        '2de en 3de lesuur','3de lesuur','4de lesuur','4de lesuur',
+    assert periods==[
+        'DAG','VM','2de en 3de lesuur','3de lesuur','4de lesuur','4de lesuur',
         '13u00 - 13u20','5de lesuur','6de lesuur'
     ],periods
     names=[r.select_one('.replacement-person').get_text(' ',strip=True)
            if r.select_one('.replacement-person') else None for r in lines]
-    assert names==[None,None,None,'Eline','Christophe','Helena','Milla',
+    assert names==[None,None,'Eline','Christophe','Helena','Milla',
                    'Marinela','Helena','Axelle'],names
     assert '.wrap .panel.absence .replacement-person{font-weight:700!important}' in document(c).select_one('style').get_text()
     assert not card.select('b,strong')
     assert not any('Ananda'==span.get_text() or 'Guler'==span.get_text()
                    for span in card.select('.replacement-person'))
+    editor = BeautifulSoup(c.get('/kalender-dag/' + friday).text, 'html.parser')
+    absence_field = editor.select_one('textarea[name=body_absence]').get_text()
+    assert plain(absence_field).splitlines()[:5] == [
+        'DAG: Chantal afwezig', 'Rob afwezig', 'DAG: Ananda afw.',
+        'VM: Alex afwezig', 'DAG: Noor afwezig: overleg',
+    ]
 
     swim_day = (datetime.now(core.TZ).date() + timedelta(days=4)).isoformat()
     l1_lessons = [('2de lesuur', 'l1-listlg2'), ('3de lesuur', 'l1-muvo')]

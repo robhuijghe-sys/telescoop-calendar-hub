@@ -78,7 +78,7 @@ with TestClient(app) as client:
     from app.rich_editor import fragment_text
     cell=rendered.select_one('[data-calendar-date="'+day+'"] .calendar-body')
     label=fragment_text(str(cell))
-    assert 'Eline afwezig' in cell.select_one('.absence').get_text()
+    assert cell.select_one('.absence .all-day-absences').get_text() == 'DAG - Eline'
     assert 'instapdag' not in label.casefold()
     assert 'Ida Smet, Ines Delgrange Pierre' in label
     assert cell.select_one('.overleg-group') and 'Zorgoverleg' in cell.select_one('.overleg-group').get_text()

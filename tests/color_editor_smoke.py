@@ -119,6 +119,8 @@ with TestClient(app) as client:
             assert 'font-weight:700' in saved['body_html']
         rendered = BeautifulSoup(client.get('/smartschool-calendar').text, 'html.parser')
         display = title.removeprefix('Stage ') if category == 'stage' else title.split(': ',1)[-1]
+        if category == 'waarschuwing':
+            display = 'DAG - Lien'
         assert display in rendered.get_text()
         assert not any('color:' in n['style'] for n in rendered.select('.panel [style]'))
         assert not rendered.select('b,strong')

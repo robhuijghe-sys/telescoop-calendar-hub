@@ -8,7 +8,7 @@ from bs4 import BeautifulSoup, NavigableString
 
 from app.calendar_dynamic import MONTH_NAMES, MONTH_PALETTES, SEASONS, _event_line, category_for_row
 from app.day_order import ABSENCE, AGENDA, REPLACEMENT, is_meeting, is_replacement, meeting_time_key, ordered_fragments
-from app.display_format import normalize_text
+from app.display_format import MOMENT as TIME_MENTION, normalize_text
 from app.rich_editor import reshape_html, bullet_body, bullet_lists
 
 
@@ -112,6 +112,7 @@ STAGE_FRAME_MOTION_CSS = """
 CSS += STAGE_FRAME_CSS + STAGE_FRAME_MOTION_CSS
 # Highlight only the substitute's name; regular calendar text stays unbolded.
 CSS += '.wrap .panel.absence .replacement-person{font-weight:700!important}'
+CSS += '.calendar-row.all-day-absences{display:block}'
 
 
 def month_header(month):
@@ -438,9 +439,31 @@ def render_calendar(s, hide_past=True, dates=None, cards_only=False, connection=
                 body+=stage_item(item) if key=='stage' else row(item,key)
         return body+flush()
 
+    def absence_rows(items):
+        all_day, other = [], []
+        for item in items:
+            label, body, _ = moment_body(item)
+            # Older absences without a time or day part use the whole day.
+            whole_day = label == 'DAG' or (not label and not TIME_MENTION.search(body))
+            marker = ABSENCE.search(body)
+            if whole_day and marker and not item['description'] and not REPLACEMENT.search(body):
+                before = body[:marker.start()].rstrip()
+                after = body[marker.end():].removeprefix('.')
+                name = (before + after).strip(' :–—-')
+                if name:
+                    all_day.append(s.clean_html(reshape_html(content(item, 'absence'), name)))
+                    continue
+            other.append(item)
+        summary = ''
+        if all_day:
+            summary = ('<div class="calendar-row absence-text all-day-absences">'
+                       '<span class="moment">DAG</span> - <span class="item-text">'
+                       + ', '.join(all_day) + '</span></div>')
+        return summary + rows('absence', other)
+
     def panel(key,items):
         body=''
-        if key=='stage':body=rows(key,items)
+        if key=='absence':body=absence_rows(items)
         elif key=='meeting':
             group=None
             grouped=[]
