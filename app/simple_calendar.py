@@ -30,8 +30,9 @@ from app.rich_editor import editor, EDITOR_CSS, fragment_text, reshape_html, inl
 from app.school_theme import themed_document
 from app.halloween_theme import halloween_document
 from app.christmas_theme import christmas_document
+from app.sinterklaas_theme import sinterklaas_active, sinterklaas_document
 
-BUILD = 'railway-editor-20261124-school-year-workgroups'
+BUILD = 'railway-editor-20261201-sinterklaas'
 REFRESH_SECONDS = 7200
 SMARTSCHOOL_HOME = 'https://telescoop-sgr8.smartschool.be/'
 esc = html.escape
@@ -323,6 +324,7 @@ async def editor_headers(request: Request, call_next):
         '/calendar-editor/christmas-school-2026.webp',
         '/calendar-editor/christmas-fireplace-2026.webp',
         '/calendar-editor/christmas-watercolour-2026.webp',
+        '/calendar-editor/sinterklaas-watercolour-2026.webp',
     ) or (
         request.url.path.startswith('/calendar-editor/months/') and request.url.path.endswith('.webp')
     ):
@@ -379,7 +381,9 @@ def calendar(request: Request):
             doc = without_bold(doc).replace('</style>', FONT_CSS + '.wrap,.wrap *{font-weight:400!important}' + '</style>', 1)
             doc = doc.replace('</body>', ROLLOVER_SCRIPT + '</body>')
             doc = halloween_document(doc, now)
-            doc = christmas_document(doc, now)
+            if not sinterklaas_active(now):
+                doc = christmas_document(doc, now)
+            doc = sinterklaas_document(doc, now)
             cache.update(key=key, doc=doc, etag='"' + hashlib.sha256(doc.encode()).hexdigest() + '"')
         doc, etag = cache['doc'], cache['etag']
     headers = {'ETag': etag, 'Cache-Control': 'no-cache, must-revalidate', 'X-Calendar-Version': BUILD}

@@ -3,6 +3,7 @@ import os
 import re
 import sys
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -38,6 +39,17 @@ Path(tmpsnap).write_text(json.dumps({
 from fastapi.testclient import TestClient
 from app.public_calendar_snapshot import app
 import app.main as core
+
+
+class Clock(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        instant = cls.fromisoformat('2026-11-30T12:00:00+01:00')
+        return instant.astimezone(tz) if tz else instant.replace(tzinfo=None)
+
+
+# The prompts omit the year, so use a fixed date before both fixtures.
+core.datetime = Clock
 
 with TestClient(app) as client:
     now = core.now_iso()
