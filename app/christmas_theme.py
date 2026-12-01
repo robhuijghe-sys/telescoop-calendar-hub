@@ -34,13 +34,12 @@ START_WATCH = '''(() => {
   check();
 })();'''
 
-# Positions follow the star and bulbs in the 1536 × 512 illustration.
+# Positions follow the star and bulbs in the watercolour illustration.
 TREE_LIGHTS = (
-    (60.2, 30.3), (59.6, 38.6), (60.7, 41.8), (59.9, 45.4),
-    (61.7, 46.4), (58.4, 50.9), (61.5, 53.4), (58.5, 56.7),
-    (59.6, 61.0), (62.6, 62.6), (57.2, 66.8), (60.2, 68.6),
-    (62.2, 70.9), (56.4, 74.1), (58.5, 77.0), (61.5, 81.2),
-    (64.1, 79.0), (57.0, 83.8),
+    (45.0, 5.2), (45.0, 18.9), (47.4, 25.7), (42.9, 36.3),
+    (48.5, 37.5), (46.6, 43.5), (49.1, 49.3), (38.3, 54.0),
+    (44.2, 57.4), (47.0, 60.5), (36.0, 61.8), (31.7, 77.0),
+    (34.9, 77.2), (32.7, 83.8), (28.8, 92.4),
 )
 
 
@@ -104,24 +103,15 @@ def christmas_document(document, now=None):
       </svg></div>'''
     hero = f'''<section id="christmas-hero" aria-labelledby="christmas-title">
       <div class="christmas-scene" aria-hidden="true">
-        <img class="christmas-art" src="/calendar-editor/christmas-school-2026.webp" alt="" width="1536" height="512" fetchpriority="high">
+        <img class="christmas-art" src="/calendar-editor/christmas-watercolour-2026.webp" alt="" width="1395" height="625" fetchpriority="high">
         {tree_lights()}
+        <i class="christmas-fire-glow"></i>
       </div>
       <div class="christmas-snow" aria-hidden="true">{snowflakes()}</div>
       {rudolph}
       <div class="christmas-copy">
-        <div class="christmas-greeting">
-          <p class="christmas-kicker">Schoolkalender</p>
-          <h1 id="christmas-title">Fijne <span>feestdagen!</span></h1>
-        </div>
-        <div class="christmas-hearth" aria-hidden="true">
-          <img class="christmas-hearth-photo" src="/calendar-editor/christmas-fireplace-2026.webp" alt="" width="540" height="315">
-          <div class="christmas-firebox">
-            <i class="christmas-flame"></i>
-            <i class="christmas-fire-glow"></i>
-          </div>
-          <i class="christmas-ember"></i><i class="christmas-ember"></i><i class="christmas-ember"></i>
-        </div>
+        <p class="christmas-kicker">Schoolkalender</p>
+        <h1 id="christmas-title">Fijne <span>feestdagen!</span></h1>
       </div>
       <button type="button" id="christmas-motion" aria-label="Animaties pauzeren" aria-pressed="false" hidden>
         <span aria-hidden="true">Animaties pauzeren</span>

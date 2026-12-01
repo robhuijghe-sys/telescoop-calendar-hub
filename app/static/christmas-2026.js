@@ -6,7 +6,7 @@
   const root = document.documentElement;
   const teachers = {
     ananda: 'feestelijke', annamarie: 'kerstklare', ariane: 'kerstvierende', axelle: 'fonkelende',
-    chantal: 'kerstklare', charlotte: 'fonkelende', christophe: 'kerstklare',
+    chantal: 'kerstklare', charlotte: 'fonkelende', christophe: 'sneeuwbaletende',
     eline: 'kerstvierende', güler: 'feestelijke', guler: 'feestelijke', hanne: 'kerstvierende',
     helena: 'fonkelende', jorge: 'feestelijke', kathy: 'kerstklare', kim: 'kerstvierende',
     lien: 'feestelijke', liese: 'kerstklare', magda: 'fonkelende', maïlis: 'feestelijke',

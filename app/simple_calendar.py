@@ -322,6 +322,7 @@ async def editor_headers(request: Request, call_next):
         '/calendar-editor/today-sky-v2.webp',
         '/calendar-editor/christmas-school-2026.webp',
         '/calendar-editor/christmas-fireplace-2026.webp',
+        '/calendar-editor/christmas-watercolour-2026.webp',
     ) or (
         request.url.path.startswith('/calendar-editor/months/') and request.url.path.endswith('.webp')
     ):
