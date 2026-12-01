@@ -29,8 +29,8 @@ assert fragment.select('.stage-name')[-1].get_text() == 'Odisee stagiaires:'
 
 original = '<html lang="nl"><head></head><body><div class="links"></div>Original calendar</body></html>'
 for instant, active in [
-    ('2026-12-03T22:59:59+00:00', False),
-    ('2026-12-03T23:00:00+00:00', True),
+    ('2026-12-05T22:59:59+00:00', False),
+    ('2026-12-05T23:00:00+00:00', True),
     ('2026-12-01T12:00:00+00:00', False),
     ('2026-12-25T22:59:59+00:00', True),
     ('2026-12-25T23:00:00+00:00', False),
@@ -54,7 +54,7 @@ from fastapi.testclient import TestClient
 import app.simple_calendar as editor
 
 class Clock(datetime):
-    instant = datetime.fromisoformat('2026-12-02T23:59:59+01:00')
+    instant = datetime.fromisoformat('2026-12-03T00:04:59+01:00')
 
     @classmethod
     def now(cls, tz=None):
@@ -68,17 +68,17 @@ with TestClient(editor.app) as client:
     stored = editor.rows_all()
     before = client.get('/smartschool-calendar')
     assert 'id="sinterklaas-hero"' not in before.text
-    assert 'data-change-at="2026-12-03T00:00:00+01:00"' in before.text
+    assert 'data-change-at="2026-12-03T00:05:00+01:00"' in before.text
     assert 'id="christmas-start-watch"' in before.text
     assert 'id="christmas-hero"' not in before.text
-    assert 'data-start="2026-12-04T00:00:00+01:00"' in before.text
+    assert 'data-start="2026-12-06T00:00:00+01:00"' in before.text
 
-    Clock.instant = datetime.fromisoformat('2026-12-02T23:00:00+00:00')
+    Clock.instant = datetime.fromisoformat('2026-12-02T23:05:00+00:00')
     sint = client.get('/smartschool-calendar', headers={'If-None-Match': before.headers['etag']})
     assert sint.status_code == 200
     assert 'id="sinterklaas-hero"' in sint.text and 'id="christmas-hero"' not in sint.text
     assert 'class="sint-star"' in sint.text and 'class="sint-pepernoot"' in sint.text
-    assert 'data-change-at="2026-12-04T00:00:00+01:00"' in sint.text
+    assert 'data-change-at="2026-12-03T16:00:00+01:00"' in sint.text
     assert '<span class="sinterklaas-adjective">speculaaskeurende</span> Rob' in sint.text
     for route in ('/', '/kalender-wijzigen', '/kalender-dag/2026-12-28'):
         assert 'sinterklaas-' not in client.get(route).text
@@ -86,11 +86,22 @@ with TestClient(editor.app) as client:
     assert artwork.status_code == 200
     assert artwork.headers['content-type'] == 'image/webp'
     assert artwork.content[:4] == b'RIFF' and artwork.content[8:12] == b'WEBP'
-    Clock.instant = datetime.fromisoformat('2026-12-03T22:59:59+00:00')
+    Clock.instant = datetime.fromisoformat('2026-12-03T14:59:59+00:00')
     assert 'id="sinterklaas-hero"' in client.get('/smartschool-calendar').text
 
-    Clock.instant = datetime.fromisoformat('2026-12-04T00:00:00+01:00')
-    festive = client.get('/smartschool-calendar', headers={'If-None-Match': sint.headers['etag']})
+    Clock.instant = datetime.fromisoformat('2026-12-03T15:00:00+00:00')
+    regular = client.get('/smartschool-calendar', headers={'If-None-Match': sint.headers['etag']})
+    assert regular.status_code == 200
+    assert 'sinterklaas-' not in regular.text
+    assert 'id="christmas-hero"' not in regular.text and 'id="christmas-start-watch"' in regular.text
+    assert 'overleg met Rob, Kathy en Rudi' in regular.text
+    for instant in ('2026-12-04T12:00:00+01:00', '2026-12-05T23:59:59+01:00'):
+        Clock.instant = datetime.fromisoformat(instant)
+        regular = client.get('/smartschool-calendar')
+        assert 'id="christmas-hero"' not in regular.text and 'sinterklaas-' not in regular.text
+
+    Clock.instant = datetime.fromisoformat('2026-12-06T00:00:00+01:00')
+    festive = client.get('/smartschool-calendar', headers={'If-None-Match': regular.headers['etag']})
     assert festive.status_code == 200
     assert 'sinterklaas-' not in festive.text
     assert 'id="christmas-hero"' in festive.text
@@ -115,4 +126,4 @@ with TestClient(editor.app) as client:
     assert 'christmas-' not in after.text
     assert 'overleg met Rob, Kathy en Rudi' in after.text
     assert editor.rows_all() == stored
-print('DECEMBER_THEMES_SMOKE=PASS (Brussels start/end, names, cache, editor isolation and stored records)')
+print('DECEMBER_THEMES_SMOKE=PASS (Brussels transitions, names, cache, editor isolation and stored records)')

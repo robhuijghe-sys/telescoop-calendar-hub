@@ -1,10 +1,10 @@
-"""Display-only Christmas edition, 4–25 December 2026 in Brussels."""
+"""Display-only Christmas edition, 6–25 December 2026 in Brussels."""
 from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo('Europe/Brussels')
-START = datetime(2026, 12, 4, tzinfo=TZ)
+START = datetime(2026, 12, 6, tzinfo=TZ)
 END = datetime(2026, 12, 26, tzinfo=TZ)
 STATIC = Path(__file__).parent / 'static'
 CSS = (STATIC / 'christmas-2026.css').read_text()

@@ -8,8 +8,8 @@ from zoneinfo import ZoneInfo
 from bs4 import BeautifulSoup, NavigableString
 
 TZ = ZoneInfo('Europe/Brussels')
-START = datetime(2026, 12, 3, tzinfo=TZ)
-END = datetime(2026, 12, 4, tzinfo=TZ)
+START = datetime(2026, 12, 3, 0, 5, tzinfo=TZ)
+END = datetime(2026, 12, 3, 16, tzinfo=TZ)
 STATIC = Path(__file__).parent / 'static'
 CSS = (STATIC / 'sinterklaas-2026.css').read_text(encoding='utf-8')
 SCRIPT = (STATIC / 'sinterklaas-2026.js').read_text(encoding='utf-8')
@@ -70,8 +70,12 @@ PUPIL_ADJECTIVES = ('sintliedjeszingende', 'pepernotenproevende', 'schoentjeszet
 NAME_PANELS = '.calendar-day .item-text, .calendar-day .stage-name, .calendar-day .stage-detail, .calendar-day .stage-note, .focus'
 
 
-def sinterklaas_active(now):
-    return START <= now.astimezone(TZ) < END
+def sinterklaas_change_at(now):
+    if now < START:
+        return START
+    if now < END:
+        return END
+    return None
 
 
 def name_adjectives(text):
@@ -141,14 +145,12 @@ def decorations():
     return stars + cookies
 
 
-def sinterklaas_document(document, now):
-    local = now.astimezone(TZ)
-    if local >= END:
+def sinterklaas_document(document, change_at):
+    if change_at is None:
         return document
-    change_at = START if local < START else END
-    watch_until = f' data-ignore-from="{END.isoformat()}"' if local < START else ''
+    watch_until = f' data-ignore-from="{END.isoformat()}"' if change_at == START else ''
     script = f'<script id="sinterklaas-script" data-change-at="{change_at.isoformat()}"{watch_until}>{SCRIPT}</script>'
-    if local < START:
+    if change_at == START:
         return document.replace('</body>', script + '</body>', 1)
 
     soup = BeautifulSoup(document, 'html.parser')

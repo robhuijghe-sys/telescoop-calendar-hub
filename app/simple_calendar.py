@@ -30,9 +30,9 @@ from app.rich_editor import editor, EDITOR_CSS, fragment_text, reshape_html, inl
 from app.school_theme import themed_document
 from app.halloween_theme import halloween_document
 from app.christmas_theme import christmas_document
-from app.sinterklaas_theme import sinterklaas_active, sinterklaas_document
+from app.sinterklaas_theme import END as SINTERKLAAS_END, sinterklaas_change_at, sinterklaas_document
 
-BUILD = 'railway-editor-20261201-sinterklaas'
+BUILD = 'railway-editor-20261202-sinterklaas-times'
 REFRESH_SECONDS = 7200
 SMARTSCHOOL_HOME = 'https://telescoop-sgr8.smartschool.be/'
 esc = html.escape
@@ -369,7 +369,8 @@ def calendar(request: Request):
     con.close()
     now = datetime.now(core.TZ)
     visible_from = calendar_start_date(now)
-    key = (revision, now.date().isoformat(), visible_from.isoformat())
+    sint_change_at = sinterklaas_change_at(now)
+    key = (revision, now.date().isoformat(), visible_from.isoformat(), sint_change_at)
     with lock:
         if cache.get('key') != key:
             con = core.db()
@@ -381,9 +382,9 @@ def calendar(request: Request):
             doc = without_bold(doc).replace('</style>', FONT_CSS + '.wrap,.wrap *{font-weight:400!important}' + '</style>', 1)
             doc = doc.replace('</body>', ROLLOVER_SCRIPT + '</body>')
             doc = halloween_document(doc, now)
-            if not sinterklaas_active(now):
+            if sint_change_at != SINTERKLAAS_END:
                 doc = christmas_document(doc, now)
-            doc = sinterklaas_document(doc, now)
+            doc = sinterklaas_document(doc, sint_change_at)
             cache.update(key=key, doc=doc, etag='"' + hashlib.sha256(doc.encode()).hexdigest() + '"')
         doc, etag = cache['doc'], cache['etag']
     headers = {'ETag': etag, 'Cache-Control': 'no-cache, must-revalidate', 'X-Calendar-Version': BUILD}
