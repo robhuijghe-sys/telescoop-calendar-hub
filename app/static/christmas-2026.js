@@ -5,17 +5,43 @@
   const endsAt = Date.parse(end);
   const root = document.documentElement;
   const teachers = {
-    ananda: 'feestelijke', annamarie: 'kerstklare', ariane: 'kerstvierende', axelle: 'fonkelende',
-    chantal: 'kerstklare', charlotte: 'fonkelende', christophe: 'sneeuwbaletende',
-    eline: 'kerstvierende', güler: 'feestelijke', guler: 'feestelijke', hanne: 'kerstvierende',
-    helena: 'fonkelende', jorge: 'feestelijke', kathy: 'kerstklare', kim: 'kerstvierende',
-    lien: 'feestelijke', liese: 'kerstklare', magda: 'fonkelende', maïlis: 'feestelijke',
-    mailis: 'feestelijke', marinela: 'kerstvierende', mila: 'kerstklare', milla: 'kerstklare',
-    noëmi: 'fonkelende', noemi: 'fonkelende', rob: 'kerstklare', rudi: 'kerstvierende',
-    silke: 'kerstklare', sofie: 'feestelijke', steven: 'kerstvierende',
-    veronica: 'feestelijke', wout: 'fonkelende'
+    ananda: 'kerststerzoekende',
+    annamarie: 'kerstkransknabbelende',
+    ariane: 'pakjesstapelende',
+    axelle: 'sneeuwvlokvangende',
+    chantal: 'cacaoroerende',
+    charlotte: 'kerstbelrinkelende',
+    christophe: 'sneeuwbaletende',
+    eline: 'elfjescoachende',
+    güler: 'glitterstrooiende',
+    hanne: 'hohoho-roepende',
+    helena: 'kerstmutsbreiende',
+    jorge: 'rendierjodelende',
+    kathy: 'kerstkoekjesbakkende',
+    kim: 'slingerzwaaiende',
+    lien: 'lichtjesontwarrende',
+    liese: 'sneeuwpopknuffelende',
+    magda: 'marsepeindromende',
+    maïlis: 'maretakzwaaiende',
+    marinela: 'kerstbaljonglerende',
+    milla: 'sneeuwengelmakende',
+    noëmi: 'noordpooldansende',
+    rob: 'kerstfeestdirigerende',
+    rudi: 'rendierfluisterende',
+    silke: 'sleetjesracende',
+    sofie: 'sneeuwbolschuddende',
+    steven: 'strikjesstrikkende',
+    veronica: 'kerstliedjesneuriënde',
+    wout: 'wenspakjeswikkelende'
   };
-  const names = Object.keys(teachers).flatMap(name => [name, name.normalize('NFD')]);
+  const nameAliases = {
+    guler: 'güler',
+    mailis: 'maïlis',
+    mila: 'milla',
+    noemi: 'noëmi'
+  };
+  const names = [...Object.keys(teachers), ...Object.keys(nameAliases)]
+    .flatMap(name => [name, name.normalize('NFD')]);
   const nameTokens = [...new Set(['anna[ \\p{Pd}]?marie', ...names])];
   const tokenBoundary = '[\\p{L}\\p{M}\\p{N}_]';
   const pattern = new RegExp('(?<!' + tokenBoundary + ')(?:' + nameTokens.join('|') + ')(?!' + tokenBoundary + ')', 'giu');
@@ -65,7 +91,7 @@
         wrapper.dataset.originalName = originalName;
         const adjective = document.createElement('span');
         adjective.className = 'christmas-adjective';
-        adjective.textContent = teachers[name] + ' ';
+        adjective.textContent = teachers[nameAliases[name] ?? name] + ' ';
         wrapper.append(adjective, originalName);
         fragment.append(wrapper);
         position = match.index + originalName.length;
