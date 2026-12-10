@@ -110,7 +110,7 @@ with TestClient(editor.app) as client:
     assert 'class="christmas-flake"' in festive.text
     assert 'src="/calendar-editor/christmas-watercolour-2026.webp"' in festive.text
     assert 'class="christmas-fire-glow"' in festive.text
-    assert "christophe: 'sneeuwbaletende'" in festive.text
+    assert "christophe: 'kerstballenpoetsende'" in festive.text
     assert 'id="christmas-script"' in festive.text
     assert 'halloween-' not in festive.text
     assert client.get('/smartschool-calendar', headers={'If-None-Match': festive.headers['etag']}).status_code == 304
