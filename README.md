@@ -11,11 +11,12 @@ of nieuwe deployment vereist.
 
 Teamvergaderingen: dinsdag 7 september 2027 en vervolgens telkens na vier
 schoolweken. Volledige vakantieweken tellen niet mee; een week met één feestdag
-blijft een schoolweek. De onderzoeksreeksen lopen op 12/19/26 november 2027 en
-4/11/18 februari 2028 (één namiddag en twee keer één uur). Vragen verzamelen start
-op maandag 4 oktober en 20 december; doorgeven uiterlijk 8 oktober en 24 december,
-vier schoolweken vóór de start. Het agendapunt staat op de voorafgaande
-teamvergadering van respectievelijk 7 september en 7 december.
+blijft een schoolweek. De onderzoeksreeksen lopen op 12, 19 en 26 november 2027 en
+10, 17 en 24 maart 2028. De eerste vrijdag zijn het 5de en 6de lesuur voorzien,
+daarna telkens het 5de lesuur. Vragen verzamelen en doorgeven gebeurt vijf weken
+vooraf (8 oktober en 4 februari), met een herinnering op de maandag ervoor.
+De vakgroep kleuters kiest op 15 november de techniekworkshops van Mad Science.
+De eenmalige aanpassing volgt na de oorspronkelijke jaarplanning en vakgroepen.
 
 Vakgroep wiskunde valt op dinsdag, twee schoolweken na elke teamvergadering en
 daardoor eveneens telkens na vier schoolweken. Op beschikbare maandagen wisselen

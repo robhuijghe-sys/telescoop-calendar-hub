@@ -234,9 +234,10 @@ def setup_editor():
     apply_parent_meeting_buffers()
     from app.strike_nov23_2026 import apply_strike_nov23
     apply_strike_nov23()
-    from app.school_year_2027 import prepare_school_year, prepare_workgroups
+    from app.school_year_2027 import prepare_school_year, prepare_workgroups, prepare_research
     prepare_school_year(core)
     prepare_workgroups(core)
+    prepare_research(core)
     if os.getenv('CALENDAR_FORMAT_AUTOCHECK', '1') == '1':
         from app.display_format import check_calendar
         import sys

@@ -278,6 +278,110 @@ def prepare_workgroups(core):
         con.close()
 
 
+RESEARCH_MARKER = "school_calendar_2027_2028_research_v2"
+MAD_URL = "https://onderwijs.mad-science.be/leeftijd"
+
+
+def revise_research(con, core):
+    """Move only the original research entries. Preserve all unrelated edits."""
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        if con.execute("SELECT 1 FROM settings WHERE key=?", (RESEARCH_MARKER,)).fetchone():
+            con.rollback()
+            return False
+        stored = con.execute("SELECT value FROM settings WHERE key=?", (PUBLICATION_KEY,)).fetchone()[0]
+        plan = json.loads(stored)
+        original = json.loads(con.execute("SELECT value FROM settings WHERE key=?", (MARKER,)).fetchone()[0])
+        if plan["cycles"] != original["plan"]["cycles"]:
+            raise ValueError("Research plan already changed")
+        hidden = {r[0] for r in con.execute("SELECT date_local FROM editor_days WHERE hidden=1")}
+        previous = []
+
+        def move(old_day, prefix, day, title):
+            matches = [r for r in con.execute(
+                "SELECT * FROM editor_lines WHERE date_local=? AND deleted=0", (old_day,))
+                if r["title"].startswith(prefix) and r["id"] in original["added_line_ids"]]
+            if len(matches) != 1 or day in hidden:
+                raise ValueError(f"Check research entry on {old_day}")
+            row = matches[0]
+            if (old_day, row["title"], row["activity_type"]) not in old_rows:
+                raise ValueError(f"Edited research entry on {old_day}")
+            previous.append(dict(row))
+            con.execute("UPDATE editor_lines SET date_local=?,title=?,body_html=?,version=version+1 WHERE id=?",
+                        (day, title, html.escape(title), row["id"]))
+
+        old_rows = set(planned_lines(original["plan"]))
+        for cycle, start in zip(plan["cycles"], (date(2027, 11, 12), date(2028, 3, 10)), strict=True):
+            n = cycle["number"]
+            sessions = [start + timedelta(weeks=i) for i in range(3)]
+            collect = start - timedelta(weeks=5)
+            reminder = collect - timedelta(days=4)
+            if not all(school_day(d) for d in [reminder, collect, *sessions]):
+                raise ValueError("Research planned on a holiday")
+            days = [d.isoformat() for d in sessions]
+            when = short_date(collect.isoformat())
+            first = short_date(days[0])
+            move(cycle["agenda"], "• Vragen verzamelen vanaf", cycle["agenda"],
+                 f"• Onderzoeksvragen verzamelen en doorgeven op vrijdag {when}. "
+                 f"Start op {first} tijdens het 5de en 6de lesuur. Week 2 en 3 enkel het 5de lesuur.")
+            move(cycle["collect"], "Onderzoek WO – onderzoeksvragen verzamelen", reminder.isoformat(),
+                 f"Onderzoek WO – cyclus {n} voorbereiden. Vrijdag {when} verzamelen we de onderzoeksvragen.")
+            move(cycle["deadline"], "Onderzoek WO – onderzoeksvragen doorgeven", collect.isoformat(),
+                 f"Onderzoek WO – onderzoeksvragen verzamelen en doorgeven (cyclus {n}). "
+                 f"Vandaag is het vijf weken voor de start op {first}.")
+            topics = ("start en uitstap", "verwerken en verder onderzoeken", "afronden en bevindingen delen")
+            for i, (old, day, topic) in enumerate(zip(cycle["sessions"], days, topics, strict=True), 1):
+                prefix = "NM: " if i == 1 else ""
+                label = f"Onderzoek WO – cyclus {n}, sessie {i}"
+                slot = "5de en 6de lesuur" if i == 1 else "5de lesuur"
+                move(old, prefix + label, day, f"{slot}: {label}: {topic}.")
+            cycle.update(sessions=days, reminder=reminder.isoformat(),
+                         collect=collect.isoformat(), deadline=collect.isoformat())
+
+        workshop = "2027-11-15"
+        if workshop in hidden or not con.execute(
+                "SELECT 1 FROM editor_lines WHERE date_local=? AND deleted=0 AND title LIKE '%Vakgroep kleuters%'",
+                (workshop,)).fetchone():
+            raise ValueError("Check November kindergarten meeting")
+        title = "• Workshops techniek voor kleuters kiezen bij Mad Science"
+        link = title.replace("Mad Science", f'<a href="{MAD_URL}" target="_blank" rel="noopener noreferrer">Mad Science</a>')
+        new_id = None
+        if not con.execute("SELECT 1 FROM editor_lines WHERE date_local=? AND deleted=0 AND title LIKE '%Mad Science%'",
+                           (workshop,)).fetchone():
+            new_id = con.execute("INSERT INTO editor_lines(date_local,body_html,title,activity_type,whole_day) "
+                                 "VALUES(?,?,?,'personeel',0)", (workshop, link, title)).lastrowid
+        con.execute("UPDATE settings SET value=? WHERE key=?", (json.dumps(plan, ensure_ascii=False), PUBLICATION_KEY))
+        payload = json.dumps(dict(before=previous, old_plan=json.loads(stored), added_id=new_id), ensure_ascii=False)
+        con.execute("INSERT INTO audit_log(actor_email,action,payload,created_at) VALUES(?,?,?,?)",
+                    ("school-calendar", "calendar.research_2027_2028", payload, core.now_iso()))
+        con.execute("INSERT INTO settings(key,value) VALUES(?,?)", (RESEARCH_MARKER, core.now_iso()))
+        con.commit()
+        return True
+    except Exception:
+        con.rollback()
+        raise
+
+
+def prepare_research(core):
+    if not Path(core.DB_PATH).resolve().is_relative_to(Path("/data")):
+        return
+    con = core.db()
+    try:
+        if con.execute("SELECT 1 FROM settings WHERE key=?", (RESEARCH_MARKER,)).fetchone():
+            return
+        backup = sqlite3.connect(str(core.DB_PATH) + ".before-research-2027-2028.bak")
+        try:
+            con.backup(backup)
+        finally:
+            backup.close()
+        if revise_research(con, core):
+            print("RESEARCH_2027_2028_UPDATED", flush=True)
+    except ValueError as exc:
+        print(f"RESEARCH_2027_2028_SKIPPED {exc}", flush=True)
+    finally:
+        con.close()
+
+
 def publication_plans(settings):
     plans = []
     for key, value in settings.items():
@@ -327,12 +431,13 @@ def register_school_year_preview(s):
         body = ("<section class=\"card\"><h2>Schooljaar 2027–2028</h2>"
                 f"<p role=\"status\">{html.escape(status)}</p>"
                 "<p>Teamvergadering op dinsdag, telkens na vier schoolweken. Volledige vakantieweken tellen niet mee. "
-                "Ook de deadlines voor onderzoeksvragen liggen vier schoolweken vóór de start. "
-                "Per onderzoeksreeks: één namiddag en twee keer één uur.</p>"
-                "<div style=\"overflow-x:auto\"><table class=\"year-summary\"><thead><tr><th>Cyclus</th><th>Vragen verzamelen</th>"
-                "<th>Vragen doorgeven</th><th>Onderzoeksmomenten</th></tr></thead><tbody>")
+                + ("We verzamelen de onderzoeksvragen vijf weken voor de start. "
+                   "Op vrijdag plannen we in week 1 het 5de en 6de lesuur en in week 2 en 3 het 5de lesuur."
+                   if plan["cycles"][0].get("reminder") else "Onderzoek WO op vrijdag.") + "</p>"
+                "<div style=\"overflow-x:auto\"><table class=\"year-summary\"><thead><tr><th>Cyclus</th><th>Voorbereiding</th>"
+                "<th>Vragen verzamelen en doorgeven</th><th>Onderzoeksmomenten</th></tr></thead><tbody>")
         for cycle in plan["cycles"]:
-            body += (f"<tr><td>{cycle['number']}</td><td>{short_date(cycle['collect'])}</td>"
+            body += (f"<tr><td>{cycle['number']}</td><td>{short_date(cycle.get('reminder', cycle['collect']))}</td>"
                      f"<td>{short_date(cycle['deadline'])}</td><td>"
                      + "<br>".join(short_date(day) for day in cycle["sessions"]) + "</td></tr>")
         body += "</tbody></table></div>"

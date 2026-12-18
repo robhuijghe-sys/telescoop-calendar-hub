@@ -22,7 +22,7 @@ from bs4 import BeautifulSoup
 import app.simple_calendar as editor
 from app.school_year_2027 import (build_plan, meeting_dates, school_day, school_week,
                                   seed_school_year, planned_lines, workgroup_plan, seed_workgroups,
-                                  MARKER, PUBLICATION_KEY)
+                                  MARKER, PUBLICATION_KEY, revise_research, MAD_URL)
 from app.display_format import normalize_text
 
 class Clock(datetime):
@@ -81,6 +81,21 @@ with TestClient(editor.app) as client:
     assert not seed_workgroups(con, editor.core)
     count = con.execute("SELECT COUNT(*) FROM editor_lines").fetchone()[0]
     assert count == 81
+    assert revise_research(con, editor.core)
+    assert not revise_research(con, editor.core)
+    count += 1
+    updated = json.loads(con.execute("SELECT value FROM settings WHERE key=?", (PUBLICATION_KEY,)).fetchone()[0])
+    assert updated['workgroups'] == groups
+    assert [c['collect'] for c in updated['cycles']] == ['2027-10-08', '2028-02-04']
+    assert updated['cycles'][1]['sessions'] == ['2028-03-10', '2028-03-17', '2028-03-24']
+    for c in updated['cycles']:
+        assert date.fromisoformat(c['sessions'][0]) - date.fromisoformat(c['collect']) == timedelta(weeks=5)
+        for i, d in enumerate(c['sessions']):
+            slot = "5de lesuur" if i else "5de en 6de lesuur"
+            rows = con.execute("SELECT title FROM editor_lines WHERE date_local=? AND title LIKE '%sessie %'", (d,)).fetchall()
+            assert len(rows) == 1 and rows[0][0].startswith(slot + ":")
+            assert normalize_text(rows[0][0]) == rows[0][0]
+    assert con.execute("SELECT COUNT(*) FROM editor_lines WHERE title LIKE '%sessie %'").fetchone()[0] == 6
     workgroup_rows = list(con.execute("SELECT date_local,title FROM editor_lines WHERE title LIKE '%Vakgroep%'"))
     assert len(workgroup_rows) == 43
     assert all(row['title'].startswith('16u45 - 17u30: Vakgroep ') for row in workgroup_rows)
@@ -94,6 +109,10 @@ with TestClient(editor.app) as client:
     assert preview.status_code == 200 and "Concept" in preview.text
     assert "12 november 2027" in preview.text and "24 juni 2027" in preview.text
     assert "Bestaande afspraak van volgend schooljaar" in preview.text
+    draft = BeautifulSoup(preview.text, "html.parser")
+    assert "10 maart 2028" in draft.select_one(".year-summary").get_text()
+    assert draft.select_one(f'[data-calendar-date="2027-11-15"] .meeting a[href="{MAD_URL}"]')
+    assert "20 december 2027" not in draft.get_text()
     assert '16u45–17u30' in preview.text and 'Vakgroep wiskunde' in preview.text
     assert client.get("/kalender-dag/2027-11-12").status_code == 200
     public = client.get("/smartschool-calendar")
@@ -108,7 +127,8 @@ with TestClient(editor.app) as client:
     assert published.status_code == 200
     assert published.headers["etag"] != public.headers["etag"]
     assert 'data-calendar-date="2027-11-12"' in published.text
-    assert 'data-calendar-date="2028-02-18"' in published.text
+    assert 'data-calendar-date="2028-03-24"' in published.text
+    assert 'data-calendar-date="2028-02-18"' not in published.text
     assert "Bestaande afspraak van dit schooljaar" in published.text
     assert "Bestaande afspraak van volgend schooljaar" in published.text
     assert "Gepubliceerd in de schoolkalender" in client.get("/kalender-schooljaar/2027-2028").text
@@ -126,6 +146,7 @@ with TestClient(editor.app) as client:
     con.commit()
     assert not seed_school_year(con, editor.core)
     assert not seed_workgroups(con, editor.core)
+    assert not revise_research(con, editor.core)
     assert con.execute("SELECT deleted FROM editor_lines WHERE id=?", (ident,)).fetchone()[0] == 1
     assert con.execute("SELECT COUNT(*) FROM editor_lines").fetchone()[0] == count
     con.close()
