@@ -81,6 +81,10 @@ with TestClient(editor.app) as client:
     assert not seed_workgroups(con, editor.core)
     count = con.execute("SELECT COUNT(*) FROM editor_lines").fetchone()[0]
     assert count == 81
+    # A previous day edit can change the record ID and the bullet style.
+    con.execute("""UPDATE editor_lines SET id=id+500, body_html=replace(body_html,'• ','* '),
+                   title=replace(title,'• ','* ') WHERE title LIKE '%Vragen verzamelen vanaf%'""")
+    con.commit()
     assert revise_research(con, editor.core)
     assert not revise_research(con, editor.core)
     count += 1

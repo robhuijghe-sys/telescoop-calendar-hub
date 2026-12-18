@@ -297,20 +297,27 @@ def revise_research(con, core):
         hidden = {r[0] for r in con.execute("SELECT date_local FROM editor_days WHERE hidden=1")}
         previous = []
 
+        from app.rich_editor import fragment_text
+
+        def canonical(value):
+            # Editing a day may reinsert rows and convert asterisks to bullets.
+            return " ".join(value.strip().lstrip("*•–- ").split())
+
+        old_rows = planned_lines(original["plan"])
+
         def move(old_day, prefix, day, title):
+            expected, = [canonical(text) for d, text, _ in old_rows
+                         if d == old_day and text.startswith(prefix)]
             matches = [r for r in con.execute(
                 "SELECT * FROM editor_lines WHERE date_local=? AND deleted=0", (old_day,))
-                if r["title"].startswith(prefix) and r["id"] in original["added_line_ids"]]
+                if canonical(fragment_text(r["body_html"])) == expected]
             if len(matches) != 1 or day in hidden:
-                raise ValueError(f"Check research entry on {old_day}")
+                raise ValueError(f"Check research entry on {old_day}: {len(matches)} matches, hidden={day in hidden}")
             row = matches[0]
-            if (old_day, row["title"], row["activity_type"]) not in old_rows:
-                raise ValueError(f"Edited research entry on {old_day}")
             previous.append(dict(row))
             con.execute("UPDATE editor_lines SET date_local=?,title=?,body_html=?,version=version+1 WHERE id=?",
                         (day, title, html.escape(title), row["id"]))
 
-        old_rows = set(planned_lines(original["plan"]))
         for cycle, start in zip(plan["cycles"], (date(2027, 11, 12), date(2028, 3, 10)), strict=True):
             n = cycle["number"]
             sessions = [start + timedelta(weeks=i) for i in range(3)]
@@ -369,7 +376,7 @@ def prepare_research(core):
     try:
         if con.execute("SELECT 1 FROM settings WHERE key=?", (RESEARCH_MARKER,)).fetchone():
             return
-        backup = sqlite3.connect(str(core.DB_PATH) + ".before-research-2027-2028.bak")
+        backup = sqlite3.connect(str(core.DB_PATH) + ".before-research-2027-2028-v2.bak")
         try:
             con.backup(backup)
         finally:
